@@ -1,0 +1,637 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<title>Constelación</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,400;0,500;1,400&family=Parisienne&display=swap');
+
+  :root{
+    --sky-1:#040310;
+    --sky-2:#0b0824;
+    --sky-3:#170f3f;
+    --nebula-a:#2a1650;
+    --nebula-b:#0f2440;
+    --star-core:#fff7e0;
+    --star-warm:#ffd9a0;
+    --line-glow:#d8b8ff;
+    --heart-glow:#ff9ec7;
+    --text-soft:#f4ecff;
+  }
+
+  *{box-sizing:border-box;}
+  html,body{
+    margin:0; padding:0; width:100%; height:100%;
+    background:var(--sky-1);
+    overflow:hidden;
+    font-family:'Cormorant Garamond', serif;
+    cursor:none;
+  }
+
+  #sky{ position:fixed; inset:0; display:block; }
+
+  #cursorGlow{
+    position:fixed;
+    width:26px; height:26px;
+    border-radius:50%;
+    pointer-events:none;
+    background:radial-gradient(circle, rgba(255,231,190,0.9) 0%, rgba(255,214,170,0.25) 45%, transparent 75%);
+    transform:translate(-50%,-50%);
+    z-index:3;
+    transition:width 0.2s ease, height 0.2s ease, opacity 0.3s ease;
+    mix-blend-mode:screen;
+  }
+
+  #hint{
+    position:fixed;
+    top:6%;
+    left:50%;
+    transform:translateX(-50%);
+    color:var(--text-soft);
+    opacity:0.55;
+    font-size:1.15rem;
+    letter-spacing:0.06em;
+    font-style:italic;
+    text-align:center;
+    pointer-events:none;
+    transition:opacity 1.2s ease;
+    user-select:none;
+    z-index:5;
+  }
+
+  #progressDots{
+    position:fixed;
+    bottom:5%;
+    left:50%;
+    transform:translateX(-50%);
+    display:flex;
+    gap:7px;
+    z-index:5;
+    pointer-events:none;
+    transition:opacity 0.8s ease;
+  }
+  .dot{
+    width:6px; height:6px; border-radius:50%;
+    background:rgba(244,236,255,0.22);
+    transition:background 0.4s ease, transform 0.4s ease, box-shadow 0.4s ease;
+  }
+  .dot.filled{
+    background:var(--star-warm);
+    transform:scale(1.3);
+    box-shadow:0 0 8px rgba(255,217,160,0.8);
+  }
+
+  #reveal{
+    position:fixed;
+    inset:0;
+    display:flex;
+    flex-direction:column;
+    align-items:center;
+    justify-content:center;
+    text-align:center;
+    padding:0 8vw;
+    opacity:0;
+    pointer-events:none;
+    transition:opacity 2.4s ease;
+    z-index:10;
+  }
+  #reveal.show{ opacity:1; pointer-events:auto; }
+
+  #message{
+    color:var(--text-soft);
+    font-size:clamp(1.4rem, 3.4vw, 2.4rem);
+    font-style:italic;
+    font-weight:400;
+    line-height:1.6;
+    text-shadow: 0 0 18px rgba(255,158,199,0.35), 0 0 40px rgba(216,184,255,0.2);
+    max-width:780px;
+    margin-bottom:2.2rem;
+  }
+
+  #signature{
+    font-family:'Parisienne', cursive;
+    font-size:1.4rem;
+    color:var(--heart-glow);
+    opacity:0.85;
+    margin-top:-1rem;
+    margin-bottom:2.6rem;
+    letter-spacing:0.02em;
+  }
+
+  #audioBtn{
+    font-family:'Cormorant Garamond', serif;
+    font-style:italic;
+    font-size:1.1rem;
+    letter-spacing:0.08em;
+    color:var(--text-soft);
+    background:rgba(255,255,255,0.06);
+    border:1px solid rgba(255,214,235,0.4);
+    padding:0.85rem 2.2rem;
+    border-radius:999px;
+    cursor:pointer;
+    backdrop-filter:blur(6px);
+    transition:all 0.4s ease;
+    box-shadow:0 0 24px rgba(255,158,199,0.15);
+    display:flex;
+    align-items:center;
+    gap:10px;
+  }
+  #audioBtn:hover{
+    background:rgba(255,158,199,0.14);
+    box-shadow:0 0 34px rgba(255,158,199,0.4);
+    transform:translateY(-2px);
+  }
+  #audioBtn.playing{ border-color:rgba(216,184,255,0.6); }
+
+  #eq{ display:flex; align-items:flex-end; gap:3px; height:16px; opacity:0; transition:opacity 0.4s ease; }
+  #eq.on{ opacity:0.8; }
+  #eq span{ width:3px; background:var(--heart-glow); border-radius:2px; animation:wave 1s ease-in-out infinite; }
+  #eq span:nth-child(1){ height:6px; animation-delay:0s; }
+  #eq span:nth-child(2){ height:14px; animation-delay:0.15s; }
+  #eq span:nth-child(3){ height:9px; animation-delay:0.3s; }
+  #eq span:nth-child(4){ height:15px; animation-delay:0.45s; }
+  @keyframes wave{ 0%,100%{transform:scaleY(0.35);} 50%{transform:scaleY(1);} }
+
+  #fileInput{ display:none; }
+
+  #volumeControl{
+    position:fixed;
+    left:24px;
+    bottom:24px;
+    z-index:20;
+    display:flex;
+    align-items:center;
+    gap:10px;
+    color:var(--text-soft);
+    opacity:0.45;
+    pointer-events:auto;
+    transition:opacity 0.4s ease;
+  }
+  #volumeControl:hover, #volumeControl.show{ opacity:0.9; }
+  #volIcon{ font-size:1.3rem; user-select:none; cursor:pointer; }
+  #volIcon:active{ transform:scale(0.9); }
+  #volSlider{
+    -webkit-appearance:none;
+    appearance:none;
+    width:90px;
+    height:3px;
+    border-radius:3px;
+    background:rgba(244,236,255,0.3);
+    outline:none;
+    cursor:pointer;
+  }
+  #volSlider::-webkit-slider-thumb{
+    -webkit-appearance:none;
+    width:11px; height:11px;
+    border-radius:50%;
+    background:var(--star-warm);
+    box-shadow:0 0 6px rgba(255,217,160,0.8);
+    cursor:pointer;
+  }
+  #volSlider::-moz-range-thumb{
+    width:11px; height:11px;
+    border-radius:50%;
+    background:var(--star-warm);
+    border:none;
+    box-shadow:0 0 6px rgba(255,217,160,0.8);
+    cursor:pointer;
+  }
+  #volLabel{ font-size:0.85rem; font-style:italic; letter-spacing:0.04em; white-space:nowrap; }
+</style>
+</head>
+<body>
+
+<canvas id="sky"></canvas>
+<div id="cursorGlow"></div>
+
+<div id="hint">toca la pantalla para encender una estrella&hellip;</div>
+<div id="progressDots"></div>
+
+<div id="volumeControl" title="toca la bocina para reproducir o pausar">
+  <span id="volIcon">&#128266;</span>
+  <input type="range" id="volSlider" min="0" max="100" value="55">
+  <span id="volLabel">valiente</span>
+</div>
+
+<div id="reveal">
+  <div id="message">Aunque estemos lejos,<br>siempre encontramos la forma de estar cerca.</div>
+  <div id="signature">&mdash; hoy y siempre &mdash;</div>
+  <button id="audioBtn">
+    <span id="audioIcon">&#10084;</span>
+    <span id="audioLabel">Mensajito con todo mi corazón</span>
+    <span id="eq"><span></span><span></span><span></span><span></span></span>
+  </button>
+</div>
+
+<audio id="bgSong" src="valiente.mp3" loop preload="auto"></audio>
+<audio id="voiceMsg" src="mensaje_de_voz.ogg" preload="auto"></audio>
+
+<script>
+(function(){
+  const canvas = document.getElementById('sky');
+  const ctx = canvas.getContext('2d');
+  let W, H, DPR;
+
+  function resize(){
+    DPR = window.devicePixelRatio || 1;
+    W = window.innerWidth; H = window.innerHeight;
+    canvas.width = W * DPR; canvas.height = H * DPR;
+    canvas.style.width = W+'px'; canvas.style.height = H+'px';
+    ctx.setTransform(DPR,0,0,DPR,0,0);
+  }
+  resize();
+  window.addEventListener('resize', resize);
+
+  const NEEDED = 18;
+  let stars = [];
+  let ambient = [];
+  let dust = [];
+  let shootingStars = [];
+  let state = 'collecting'; // collecting -> forming -> connecting -> done
+  let formStart = 0;
+  let connectProgress = 0;
+  let mouseX = W/2, mouseY = H/2;
+  let ripples = [];
+
+  const dotsWrap = document.getElementById('progressDots');
+  for(let i=0;i<NEEDED;i++){
+    const d = document.createElement('div');
+    d.className='dot'; d.id='dot'+i;
+    dotsWrap.appendChild(d);
+  }
+
+  // distant twinkling stars
+  for(let i=0;i<140;i++){
+    ambient.push({
+      x: Math.random()*W, y: Math.random()*H,
+      r: Math.random()*1.2+0.2,
+      phase: Math.random()*Math.PI*2,
+      speed: 0.4+Math.random()*0.8,
+      baseAlpha: Math.random()*0.5+0.15,
+      parallax: Math.random()*0.02+0.005
+    });
+  }
+  // slow drifting dust motes for depth
+  for(let i=0;i<40;i++){
+    dust.push({
+      x: Math.random()*W, y: Math.random()*H,
+      r: Math.random()*2+1,
+      dx:(Math.random()-0.5)*0.06,
+      dy:(Math.random()-0.5)*0.06,
+      alpha: Math.random()*0.12+0.03
+    });
+  }
+
+  function spawnShootingStar(){
+    if(state!=='collecting') return;
+    shootingStars.push({
+      x: Math.random()*W*0.6 + W*0.2,
+      y: Math.random()*H*0.25,
+      vx: -6-Math.random()*4,
+      vy: 3+Math.random()*2,
+      life: 1
+    });
+  }
+  setInterval(()=>{ if(Math.random()<0.6) spawnShootingStar(); }, 3500);
+
+  document.addEventListener('mousemove', (e)=>{
+    mouseX = e.clientX; mouseY = e.clientY;
+    const g = document.getElementById('cursorGlow');
+    g.style.left = mouseX+'px'; g.style.top = mouseY+'px';
+  });
+
+  function heartPoint(t, scale, cx, cy){
+    const x = 16*Math.pow(Math.sin(t),3);
+    const y = 13*Math.cos(t) - 5*Math.cos(2*t) - 2*Math.cos(3*t) - Math.cos(4*t);
+    return { x: cx + x*scale, y: cy - y*scale };
+  }
+
+  function assignHeartTargets(){
+    const cx = W/2, cy = H*0.46;
+    const scale = Math.min(W,H)/34;
+    const n = stars.length;
+    for(let i=0;i<n;i++){
+      const t = (i/n) * Math.PI*2;
+      const p = heartPoint(t, scale, cx, cy);
+      stars[i].tx = p.x; stars[i].ty = p.y;
+      stars[i].ox = stars[i].x; stars[i].oy = stars[i].y;
+    }
+  }
+
+  function addRipple(x,y){
+    ripples.push({x,y,r:2,alpha:0.9});
+  }
+
+  function addStar(x,y){
+    if(state !== 'collecting') return;
+    stars.push({
+      x:x, y:y, ox:x, oy:y, tx:x, ty:y,
+      r: Math.random()*1.6+2.2,
+      born: performance.now(),
+      twinklePhase: Math.random()*Math.PI*2,
+    });
+    addRipple(x,y);
+
+    const dot = document.getElementById('dot'+stars.length);
+    const dotPrev = document.getElementById('dot'+(stars.length-1));
+    if(dotPrev) dotPrev.classList.add('filled');
+
+    updateHint();
+
+    if(stars.length >= NEEDED){
+      state = 'forming';
+      formStart = performance.now();
+      assignHeartTargets();
+      document.getElementById('hint').style.opacity = 0;
+      dotsWrap.style.opacity = 0;
+    }
+  }
+
+  function updateHint(){
+    const hint = document.getElementById('hint');
+    if(stars.length === 0){
+      hint.textContent = 'toca la pantalla para encender una estrella…';
+    } else if(stars.length < NEEDED){
+      hint.textContent = 'sigue tocando… cada estrella es un recuerdo';
+    }
+  }
+  updateHint();
+
+  canvas.addEventListener('click', (e)=>{ addStar(e.clientX, e.clientY); });
+  canvas.addEventListener('touchstart', (e)=>{
+    if(e.touches && e.touches[0]){ addStar(e.touches[0].clientX, e.touches[0].clientY); }
+  }, {passive:true});
+
+  function easeInOutSine(x){ return -(Math.cos(Math.PI*x)-1)/2; }
+  function easeOutCubic(x){ return 1 - Math.pow(1-x, 3); }
+
+  let heartPulse = 0;
+
+  function draw(now){
+    ctx.clearRect(0,0,W,H);
+
+    // nebula parallax based on cursor
+    const px = (mouseX - W/2)*0.01;
+    const py = (mouseY - H/2)*0.01;
+    const g1 = ctx.createRadialGradient(W*0.3+px*4,H*0.2+py*4,0,W*0.3+px*4,H*0.2+py*4,W*0.55);
+    g1.addColorStop(0, 'rgba(42,22,80,0.55)');
+    g1.addColorStop(1, 'transparent');
+    ctx.fillStyle = g1; ctx.fillRect(0,0,W,H);
+
+    const g2 = ctx.createRadialGradient(W*0.72-px*4,H*0.8-py*4,0,W*0.72-px*4,H*0.8-py*4,W*0.6);
+    g2.addColorStop(0, 'rgba(15,36,64,0.5)');
+    g2.addColorStop(1, 'transparent');
+    ctx.fillStyle = g2; ctx.fillRect(0,0,W,H);
+
+    // dust motes drifting
+    for(const d of dust){
+      d.x += d.dx; d.y += d.dy;
+      if(d.x<0) d.x=W; if(d.x>W) d.x=0;
+      if(d.y<0) d.y=H; if(d.y>H) d.y=0;
+      ctx.beginPath();
+      ctx.arc(d.x,d.y,d.r,0,Math.PI*2);
+      ctx.fillStyle = 'rgba(216,184,255,'+d.alpha+')';
+      ctx.fill();
+    }
+
+    // ambient stars with subtle parallax
+    for(const a of ambient){
+      const tw = Math.sin(now*0.001*a.speed + a.phase)*0.5+0.5;
+      const ox = (mouseX - W/2)*a.parallax;
+      const oy = (mouseY - H/2)*a.parallax;
+      ctx.beginPath();
+      ctx.arc(a.x+ox, a.y+oy, a.r, 0, Math.PI*2);
+      ctx.fillStyle = 'rgba(255,255,255,'+(a.baseAlpha*tw).toFixed(3)+')';
+      ctx.fill();
+    }
+
+    // shooting stars
+    for(let i=shootingStars.length-1;i>=0;i--){
+      const s = shootingStars[i];
+      ctx.save();
+      ctx.strokeStyle = 'rgba(255,247,224,'+s.life.toFixed(2)+')';
+      ctx.lineWidth = 1.6;
+      ctx.beginPath();
+      ctx.moveTo(s.x, s.y);
+      ctx.lineTo(s.x - s.vx*8, s.y - s.vy*8);
+      ctx.stroke();
+      ctx.restore();
+      s.x += s.vx; s.y += s.vy; s.life -= 0.02;
+      if(s.life<=0) shootingStars.splice(i,1);
+    }
+
+    // click ripples
+    for(let i=ripples.length-1;i>=0;i--){
+      const r = ripples[i];
+      ctx.beginPath();
+      ctx.arc(r.x, r.y, r.r, 0, Math.PI*2);
+      ctx.strokeStyle = 'rgba(255,217,160,'+r.alpha.toFixed(2)+')';
+      ctx.lineWidth = 1.4;
+      ctx.stroke();
+      r.r += 1.6; r.alpha -= 0.025;
+      if(r.alpha<=0) ripples.splice(i,1);
+    }
+
+    // forming
+    if(state === 'forming'){
+      const dur = 2200;
+      const p = Math.min((now-formStart)/dur, 1);
+      const e = easeInOutSine(p);
+      for(const s of stars){
+        s.x = s.ox + (s.tx - s.ox)*e;
+        s.y = s.oy + (s.ty - s.oy)*e;
+      }
+      if(p >= 1){ state = 'connecting'; formStart = now; }
+    }
+
+    if(state === 'connecting'){
+      const dur = 2000;
+      connectProgress = Math.min((now-formStart)/dur, 1);
+      if(connectProgress >= 1){
+        state = 'done';
+        setTimeout(()=>{ document.getElementById('reveal').classList.add('show'); }, 500);
+      }
+    }
+
+    // heart glow fill once complete
+    if(state === 'done'){
+      heartPulse = Math.sin(now*0.0015)*0.5+0.5;
+      const cx = W/2, cy = H*0.46;
+      const rad = Math.min(W,H)*0.28;
+      const gh = ctx.createRadialGradient(cx,cy,0,cx,cy,rad);
+      gh.addColorStop(0, 'rgba(255,158,199,'+(0.12+0.06*heartPulse).toFixed(3)+')');
+      gh.addColorStop(1, 'transparent');
+      ctx.fillStyle = gh;
+      ctx.fillRect(0,0,W,H);
+    }
+
+    // constellation lines
+    if(state === 'connecting' || state === 'done'){
+      const n = stars.length;
+      const segsToDraw = state==='done' ? n : n*connectProgress;
+      ctx.save();
+      ctx.strokeStyle = 'rgba(216,184,255,0.6)';
+      ctx.lineWidth = 1.2;
+      ctx.shadowColor = 'rgba(216,184,255,0.7)';
+      ctx.shadowBlur = 9;
+      ctx.beginPath();
+      for(let i=0;i<Math.floor(segsToDraw);i++){
+        const a = stars[i]; const b = stars[(i+1)%n];
+        ctx.moveTo(a.x,a.y); ctx.lineTo(b.x,b.y);
+      }
+      const frac = segsToDraw - Math.floor(segsToDraw);
+      if(frac > 0 && Math.floor(segsToDraw) < n){
+        const a = stars[Math.floor(segsToDraw)];
+        const b = stars[(Math.floor(segsToDraw)+1)%n];
+        ctx.moveTo(a.x,a.y);
+        ctx.lineTo(a.x + (b.x-a.x)*frac, a.y + (b.y-a.y)*frac);
+      }
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    // stars themselves
+    for(const s of stars){
+      const life = (now - s.born)/1000;
+      const twinkle = state==='collecting'
+        ? (Math.sin(now*0.003 + s.twinklePhase)*0.25+0.75)
+        : 0.9 + 0.1*Math.sin(now*0.002 + s.twinklePhase);
+      const grow = Math.min(life/0.5, 1);
+      const radius = s.r * (0.4 + 0.6*easeOutCubic(grow));
+
+      const glowColor = state==='done' ? 'rgba(255,158,199,' : 'rgba(255,217,160,';
+      const grad = ctx.createRadialGradient(s.x,s.y,0,s.x,s.y,radius*6);
+      grad.addColorStop(0, glowColor+(0.9*twinkle).toFixed(2)+')');
+      grad.addColorStop(1, glowColor+'0)');
+      ctx.beginPath();
+      ctx.arc(s.x,s.y,radius*6,0,Math.PI*2);
+      ctx.fillStyle = grad;
+      ctx.fill();
+
+      ctx.beginPath();
+      ctx.arc(s.x,s.y,radius,0,Math.PI*2);
+      ctx.fillStyle = 'rgba(255,247,224,'+twinkle.toFixed(2)+')';
+      ctx.fill();
+    }
+
+    requestAnimationFrame(draw);
+  }
+  requestAnimationFrame(draw);
+
+  // ---- background song (valiente.mp3) with volume control ----
+  const bgSong = document.getElementById('bgSong');
+  const volumeControl = document.getElementById('volumeControl');
+  const volSlider = document.getElementById('volSlider');
+  const volIcon = document.getElementById('volIcon');
+  const volLabel = document.getElementById('volLabel');
+
+  let targetVolume = parseInt(volSlider.value,10)/100;
+  let bgIsPlaying = false;
+
+  function updateVolIcon(){
+    if(!bgIsPlaying){ volIcon.textContent = '\u{25B6}\u{FE0E}'; return; }
+    volIcon.textContent = targetVolume === 0 ? '\u{1F507}' : (targetVolume < 0.5 ? '\u{1F509}' : '\u{1F50A}');
+  }
+
+  function playBgSong(){
+    if(bgIsPlaying) return;
+    bgSong.volume = bgSong.volume || 0;
+    const p = bgSong.play();
+    if(p && p.catch){
+      p.then(()=>{
+        bgIsPlaying = true;
+        volLabel.textContent = 'valiente';
+        let v = bgSong.volume;
+        const fadeIn = setInterval(()=>{
+          v += 0.04;
+          bgSong.volume = Math.min(v, targetVolume);
+          if(v >= targetVolume) clearInterval(fadeIn);
+        }, 90);
+        updateVolIcon();
+      }).catch(()=>{
+        // autoplay blocked: leave it ready for a manual tap on the speaker icon
+        bgIsPlaying = false;
+        volLabel.textContent = 'toca aquí ♪';
+        updateVolIcon();
+      });
+    }
+  }
+
+  function pauseBgSong(){
+    bgSong.pause();
+    bgIsPlaying = false;
+    updateVolIcon();
+  }
+
+  volIcon.addEventListener('click', (e)=>{
+    e.stopPropagation();
+    if(bgIsPlaying) pauseBgSong(); else playBgSong();
+  });
+
+  // best-effort: try to start automatically on the very first star touched
+  canvas.addEventListener('click', playBgSong, { once:true });
+  canvas.addEventListener('touchstart', playBgSong, { once:true, passive:true });
+
+  volSlider.addEventListener('input', ()=>{
+    targetVolume = parseInt(volSlider.value,10)/100;
+    if(!duckingVoice) bgSong.volume = targetVolume;
+    updateVolIcon();
+  });
+
+  updateVolIcon();
+
+  // ---- "Mensajito con todo mi corazón" button plays the voice message ----
+  const voiceMsg = document.getElementById('voiceMsg');
+  const audioBtn = document.getElementById('audioBtn');
+  const audioLabel = document.getElementById('audioLabel');
+  const audioIcon = document.getElementById('audioIcon');
+  const eq = document.getElementById('eq');
+  const ORIGINAL_LABEL = 'Mensajito con todo mi corazón';
+
+  let duckingVoice = false;
+  let playingVoice = false;
+
+  audioBtn.addEventListener('click', ()=>{
+    if(playingVoice){
+      voiceMsg.pause();
+      voiceMsg.currentTime = 0;
+      return;
+    }
+    playBgSong();
+    duckingVoice = true;
+    // duck the background music down softly
+    const duckTo = targetVolume * 0.15;
+    const duckStep = setInterval(()=>{
+      if(bgSong.volume > duckTo + 0.02) bgSong.volume -= 0.03;
+      else { bgSong.volume = duckTo; clearInterval(duckStep); }
+    }, 40);
+
+    voiceMsg.currentTime = 0;
+    voiceMsg.play();
+    playingVoice = true;
+    audioLabel.textContent = 'escuchándome…';
+    audioIcon.textContent = '❚❚';
+    audioBtn.classList.add('playing');
+    eq.classList.add('on');
+  });
+
+  voiceMsg.addEventListener('ended', restoreAfterVoice);
+  voiceMsg.addEventListener('pause', ()=>{ if(playingVoice) restoreAfterVoice(); });
+
+  function restoreAfterVoice(){
+    playingVoice = false;
+    duckingVoice = false;
+    audioLabel.textContent = ORIGINAL_LABEL;
+    audioIcon.textContent = '\u2764';
+    audioBtn.classList.remove('playing');
+    eq.classList.remove('on');
+    const swellBack = setInterval(()=>{
+      if(bgSong.volume < targetVolume - 0.02) bgSong.volume += 0.03;
+      else { bgSong.volume = targetVolume; clearInterval(swellBack); }
+    }, 40);
+  }
+
+})();
+</script>
+</body>
+</html>
